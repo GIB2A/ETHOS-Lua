@@ -15,3 +15,42 @@
 13. Never invent an ETHOS Suite manifest.
 14. Never automatically reformat the validated Lua file.
 15. Report every anomaly before correcting it.
+
+## PROJECT
+GIB2A public publication repository
+
+## ROLE
+Validated release/publication source.
+
+## DEFAULT MODE
+READ ONLY
+
+## WRITE AUTHORIZATION
+Repository files may be modified only when the current task explicitly authorizes release preparation or publication work in this repository. Authorization applies only to the requested scope.
+
+## PUBLICATION SAFETY
+Never automatically:
+- Import development changes or synchronize another working tree
+- Change WIDGET_VERSION
+- Change package identity or release metadata
+- Commit or push
+- Create or modify tags
+- Create a GitHub release
+- Change Git remotes
+
+Before publication work:
+1. Identify the validated source/version.
+2. Inspect repository status.
+3. Inspect the intended diff.
+4. Verify package/release metadata.
+5. Perform only explicitly authorized Git operations.
+
+Do not commit, push, tag, create a release, or modify Git remotes unless the current user task explicitly authorizes that specific Git/publication action. Do not alter Git history.
+
+## VALIDATION DISCIPLINE
+Local inspection and ETHOS/radio validation are distinct.
+Never claim ETHOS or radio validation unless real target evidence exists.
+
+## SCOPE
+Instructions in this file apply to this repository.
+Do not reference external machine-specific paths.
