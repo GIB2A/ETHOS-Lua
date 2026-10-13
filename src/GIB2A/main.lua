@@ -1,4 +1,4 @@
--- GIB2A Turbine Telemetry Widget V26.3.6
+-- GIB2A TURBINE Widjet V26.3.7
 -- Multi-ECU turbine telemetry widget for FrSky ETHOS
 -- Compatibilité Xicoy ProHub, Enjet, Linton, KingTech, Swiwin et JetCat
 -- Modes Xicoy Basic, Extended et Maximum avec auto-bind des capteurs
@@ -38,7 +38,8 @@ local TELEMETRY_MODE_BASIC = 0
 local TELEMETRY_MODE_EXTENDED = 1
 local TELEMETRY_MODE_MAXIMUM = 2
 local SETUP_MODE_SCHEMA = 2
-local WIDGET_VERSION = "26.3.6"
+local WIDGET_VERSION = "26.3.7"
+local ENJET_DEFAULT_FUEL_CAPACITY = 2500
 local FUEL_YELLOW_THRESHOLD = 50
 local FUEL_RED_THRESHOLD = 25
 local GIB2A_LOGO_PATH = "gib2a_logo_ethos_180.png"
@@ -162,6 +163,7 @@ local function create(zone, options)
         xicoyFuelStartPercent    = 100,
         jetCatPumpMax            = JETCAT_PUMP_DEFAULT_MAX,
         fuelMax                  = 100,                       -- Basic : 100%% = plein (Xicoy Fuel %)
+        _enjetFuelCapacityConfigured = false,
         _flameOutArmed           = false,                     -- armement apres moteur en fonctionnement
         _restartArmed            = false,
         _lastEcuStatus           = nil,                       -- derniere transition statut ECU
@@ -820,18 +822,18 @@ local xicoyProHubAppIds = {
 }
 
 local enjetAppIds = {
-    -- ENJET V1.53: standard FrSky sensors are discovered by ETHOS.
-    -- Only IDs confirmed by existing GIB2A mappings or ENJET V1.53 are used.
+    -- ENJET smartPortConfig[18]: standard FrSky sensors are discovered by ETHOS.
+    -- Voltage/current share 0x0B00 and therefore remain exact-name only.
     -- Exact names are the mono-turbine sensors observed at JetPower 2026.
-    { field = "rpmSource",             appId = 0x0500, name = "RMP" },
+    { field = "rpmSource",             appId = 0x0500, name = "RPM" },
     { field = "temp1Source",           appId = 0x0400, name = "Temp1" },
-    { field = "adc3Source",            appId = 0x0210, name = "ADC2" },
-    { field = "engineCurrentSource",   appId = 0x0200, name = "Bat1 current" },
+    { field = "adc3Source",                            name = "ADC2" },
+    { field = "engineCurrentSource",                   name = "Bat1 current" },
     { field = "temp2Source",           appId = 0xFF00, name = "DIY FF00" },
     { field = "adc4Source",            appId = 0xFF10, name = "DIY FF10" },
-    { field = "pressSource",                           name = "H.pressure" },
-    { field = "fuelFlowSource",                       name = "GASS flow" },
-    { field = "fuelConsumptionSource",                name = "GASS res. vol." },
+    { field = "pressSource",           appId = 0x0E60, name = "H.pressure" },
+    { field = "fuelFlowSource",        appId = 0x0D50, name = "GASS flow" },
+    { field = "fuelConsumptionSource", appId = 0x0D30, name = "EnJet Fuel Cons 1" },
 }
 
 local jetcatEngine1AppIds = {
@@ -994,10 +996,20 @@ local function autoBindEnjetDTA(widget)
     local boundFields = {}
     local usedSources = {}
 
+    -- Preserve every existing manual or previously restored association.
+    for _, item in ipairs(map) do
+        local sensor = widget[item.field]
+        if sensor then
+            boundFields[item.field] = true
+            usedSources[sensor] = true
+            bound = bound + 1
+        end
+    end
+
     -- Pass 1: confirmed AppIDs remain authoritative.
     if total > 0 then
         for _, item in ipairs(map) do
-            local sensor = item.appId
+            local sensor = not boundFields[item.field] and item.appId
                 and safeSportGetSensorByAppId(item.appId) or nil
             if sensor and not usedSources[sensor] then
                 widget[item.field] = sensor
@@ -1886,9 +1898,9 @@ local function paint(widget)
     else
         pumpMax = widget.pumpMax or 100
     end
-    drawMainGauge(math.floor(w * 0.235), gaugeY, bigR, dashboardValue(rpm), "RPM", "",
+    drawMainGauge(math.floor(w * 0.20), gaugeY, bigR, dashboardValue(rpm), "RPM", "",
         mapToPercentRaw(rpm, rpmMax), palette, compact, compact and not small and w >= 460 and w < 600)
-    drawMainGauge(math.floor(w * 0.765), gaugeY, bigR, dashboardValue(egt), "EGT", "",
+    drawMainGauge(math.floor(w * 0.80), gaugeY, bigR, dashboardValue(egt), "EGT", "",
         mapToPercentRaw(egt, egtMax), palette, compact, compact and not small and w >= 460 and w < 600)
     local pumpDisplay = decodePumpDisplayValue(widget.ecuType, pumpRaw)
     local pumpText
@@ -1918,9 +1930,15 @@ local function paint(widget)
 
     local fuelAreaX = margin
     local fuelAreaW = w - 2 * margin
+    local fuelGaugeValue
+    if widget.ecuType == 5 then
+        fuelGaugeValue = widget._fuelPercent
+    else
+        fuelGaugeValue = widget._fuelDisplayValue or widget.fuelValue
+    end
     drawFuelGauge(fuelAreaX,
         fuelY, fuelAreaW, clamp01(widget._fuelPercent),
-        dashboardValue(widget._fuelDisplayValue or widget.fuelValue), palette, compact)
+        dashboardValue(fuelGaugeValue), palette, compact)
 end
 
 local ECU_TELEMETRY_BINDING_FIELDS = {
@@ -1983,12 +2001,31 @@ local function buildConfig(widget)
     local line
     local ecuChoices = {
         { "Xicoy",    1 }, -- ecuType 0
+        { "EnJet",    6 }, -- ecuType 5
         { "JetCat",   2 }, -- ecuType 1
-        { "Enjet",    6 }, -- ecuType 5
-        { "Linton",   5 }, -- ecuType 4
         { "KingTech", 3 }, -- ecuType 2
         { "Swiwin",   4 }, -- ecuType 3
+        { "Linton",   5 }, -- ecuType 4
     }
+
+    local function ecuChoiceValueForType(ecuType)
+        for i = 1, #ecuChoices do
+            local choiceValue = ecuChoices[i][2]
+            if choiceValue - 1 == ecuType then
+                return choiceValue
+            end
+        end
+        return ecuChoices[1][2]
+    end
+
+    local function ecuTypeForChoiceValue(choiceValue)
+        for i = 1, #ecuChoices do
+            if ecuChoices[i][2] == choiceValue then
+                return choiceValue - 1
+            end
+        end
+        return ecuChoices[1][2] - 1
+    end
 
     local themeChoices = {
         { "Standard",      1 },
@@ -2068,25 +2105,15 @@ local function buildConfig(widget)
     if form.addChoiceField then
         form.addChoiceField(line, nil, ecuChoices,
             function()
-                -- We keep widget.ecuType stored as 0..N-1 internally, but the menu uses 1..N values
-                local t = widget.ecuType or 0
-                if t < 0 then
-                    t = 0
-                elseif t > (#ecuChoices - 1) then
-                    t = (#ecuChoices - 1)
-                end
-                return t + 1
+                return ecuChoiceValueForType(widget.ecuType or 0)
             end,
             function(v)
-                local sel = v or 1
-                if sel < 1 then
-                    sel = 1
-                elseif sel > #ecuChoices then
-                    sel = #ecuChoices
-                end
-                local newType = sel - 1
+                local newType = ecuTypeForChoiceValue(v)
                 if (widget.ecuType or 0) ~= newType then
                     clearEcuTelemetryBindings(widget)
+                    if newType == 5 and not widget._enjetFuelCapacityConfigured then
+                        widget.fuelMax = ENJET_DEFAULT_FUEL_CAPACITY
+                    end
                     widget.ecuType = newType
                     if (not lcd.isVisible) or lcd.isVisible() then
                         lcd.invalidate()
@@ -2099,7 +2126,7 @@ local function buildConfig(widget)
             end
         )
     else
-        -- Fallback (older ETHOS): numeric selector (still stores 0..3 internally)
+        -- Fallback (older ETHOS): numeric selector using internal ECU IDs 0..5
         local ecuField = form.addNumberField(line, nil, 0, (#ecuChoices - 1),
             function() return widget.ecuType or 0 end,
             function(v)
@@ -2107,6 +2134,9 @@ local function buildConfig(widget)
                 if t < 0 then t = 0 elseif t > (#ecuChoices - 1) then t = (#ecuChoices - 1) end
                 if (widget.ecuType or 0) ~= t then
                     clearEcuTelemetryBindings(widget)
+                    if t == 5 and not widget._enjetFuelCapacityConfigured then
+                        widget.fuelMax = ENJET_DEFAULT_FUEL_CAPACITY
+                    end
                     widget.ecuType = t
                     if (not lcd.isVisible) or lcd.isVisible() then
                         lcd.invalidate()
@@ -2309,6 +2339,23 @@ local function buildConfig(widget)
         function() return widget.fuelSource end,
         function(v) widget.fuelSource = v end)
 
+    -- Fuel max (valeur réelle)
+    if widget.ecuType == 5 then
+        line = form.addLine("Fuel Tank Capacity")
+        local fuelMaxField = form.addNumberField(line, nil, 1, 50000,
+            function() return widget.fuelMax or ENJET_DEFAULT_FUEL_CAPACITY end,
+            function(v)
+                widget.fuelMax = v
+                widget._enjetFuelCapacityConfigured = true
+            end)
+        if fuelMaxField and fuelMaxField.step then
+            fuelMaxField:step(10)
+        end
+        if fuelMaxField and fuelMaxField.suffix then
+            fuelMaxField:suffix("ml")
+        end
+    end
+
     if widget.ecuType == 0 then
         line = form.addLine("Fuel Level After Restart (%)")
         local fuelStartField = form.addNumberField(line, nil, 0, 100,
@@ -2341,20 +2388,6 @@ local function buildConfig(widget)
         function(v)
             widget.fuelColorSoundAlertsEnabled = v
         end)
-
-    -- Fuel max (valeur réelle)
-    if widget.ecuType == 5 then
-        line = form.addLine("Fuel Tank Capacity")
-        local fuelMaxField = form.addNumberField(line, nil, 1, 50000,
-            function() return widget.fuelMax or 100 end,
-            function(v) widget.fuelMax = v end)
-        if fuelMaxField and fuelMaxField.step then
-            fuelMaxField:step(10)
-        end
-        if fuelMaxField and fuelMaxField.suffix then
-            fuelMaxField:suffix("ml")
-        end
-    end
 
     -- Fuel alert threshold (% restant)
     line = form.addLine("Fuel Alert (%)")
@@ -2763,6 +2796,9 @@ local function read(widget)
 
     if fuelMax ~= nil then
         widget.fuelMax = fuelMax
+        widget._enjetFuelCapacityConfigured = widget.ecuType == 5
+    elseif widget.ecuType == 5 then
+        widget.fuelMax = ENJET_DEFAULT_FUEL_CAPACITY
     end
     if widget.ecuType == 0 then
         if not widget.fuelMax or widget.fuelMax > 100 then

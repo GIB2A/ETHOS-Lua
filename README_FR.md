@@ -1,6 +1,6 @@
 # GIB2A FrSky ETHOS Turbine Telemetry
 
-GIB2A V26.3.6 est un widget Lua de télémétrie uniquement pour les radios FrSky
+GIB2A V26.3.7 est un widget Lua de télémétrie uniquement pour les radios FrSky
 ETHOS. Il affiche la télémétrie turbine et ECU ; il ne démarre, n’arrête, ne
 redémarre et ne commande jamais une turbine.
 
@@ -8,9 +8,9 @@ redémarre et ne commande jamais une turbine.
 
 ![Tableau de bord de télémétrie turbine GIB2A](assets/gib2a-widget-preview.png)
 
-[Télécharger GIB2A V26.3.6 pour ETHOS Suite](https://github.com/GIB2A/GIB2A-FrSky-ETHOS-Turbine-Telemetry/releases/download/v26.3.6/GIB2A-Xicoy-ProHub-Widget-V26.3.6-ETHOS-Suite.zip)
+[Télécharger GIB2A V26.3.7 pour ETHOS Suite](https://github.com/GIB2A/GIB2A-FrSky-ETHOS-Turbine-Telemetry/releases/download/v26.3.7/GIB2A-Xicoy-ProHub-Widget-V26.3.7-ETHOS-Suite.zip)
 
-> **Important :** désinstallez toute version précédente de GIB2A avant d’installer V26.3.6.
+> **Important :** désinstallez toute version précédente de GIB2A avant d’installer V26.3.7.
 
 ## Fonctions
 
@@ -20,7 +20,8 @@ redémarre et ne commande jamais une turbine.
 - Panneaux télémétriques gauche et droit à typographie adaptative
 - Nouveau rendu RPM, EGT, pompe et carburant
 - Modes Xicoy Basic, Extended et Maximum avec auto-bind AppID correspondant
-- Auto-bind Enjet DTA
+- Auto-bind EnJet DTA avec conservation des affectations manuelles existantes
+- Calcul du carburant restant EnJet avec une capacité de réservoir configurable de 2 500 ml par défaut
 - Auto-bind JetCat Engine 1 pour 11 capteurs de télémétrie
 - Décodage JetCat EngState et des conditions d’arrêt
 - Alertes JetCat FlameOut et Auto-Restart
@@ -39,7 +40,7 @@ redémarre et ne commande jamais une turbine.
 | Marque | Statuts ECU | Affectation manuelle | Auto-bind | Modes spécifiques |
 |---|---|---|---|---|
 | Xicoy | Oui | Oui | Oui | Basic, Extended, Maximum |
-| Enjet | Oui | Oui | Oui | DTA |
+| EnJet | Oui | Oui | Oui | DTA |
 | Linton | Oui | Oui | Non | Sources manuelles |
 | KingTech | Oui | Oui | Non | Sources manuelles |
 | Swiwin | Oui | Oui | Non | Sources manuelles |
@@ -52,13 +53,13 @@ La compatibilité JetMunt n’est pas revendiquée faute de démonstration.
 ## Installation
 
 Pour l’installation manuelle, télécharger le
-[package SD](https://github.com/GIB2A/GIB2A-FrSky-ETHOS-Turbine-Telemetry/releases/download/v26.3.6/GIB2A-Xicoy-ProHub-Widget-V26.3.6-SD.zip)
+[package SD](https://github.com/GIB2A/GIB2A-FrSky-ETHOS-Turbine-Telemetry/releases/download/v26.3.7/GIB2A-Xicoy-ProHub-Widget-V26.3.7-SD.zip)
 et l’extraire afin d’obtenir exactement
 `SCRIPTS/GIB2A/main.lua` et
 `SCRIPTS/GIB2A/gib2a_logo_ethos_180.png`, redémarrer la radio puis ajouter le
 widget `GIB2A`.
 Pour ETHOS Suite, utiliser le
-[package ETHOS Suite](https://github.com/GIB2A/GIB2A-FrSky-ETHOS-Turbine-Telemetry/releases/download/v26.3.6/GIB2A-Xicoy-ProHub-Widget-V26.3.6-ETHOS-Suite.zip)
+[package ETHOS Suite](https://github.com/GIB2A/GIB2A-FrSky-ETHOS-Turbine-Telemetry/releases/download/v26.3.7/GIB2A-Xicoy-ProHub-Widget-V26.3.7-ETHOS-Suite.zip)
 dédié dont le schéma de manifeste et
 la structure à la racine proviennent du paquet officiel V1.1. Voir
 [Installation](docs/INSTALLATION.md).
@@ -67,11 +68,21 @@ la structure à la racine proviennent du paquet officiel V1.1. Voir
 
 Choisir la marque ECU et le mode, découvrir les capteurs dans ETHOS, employer
 l’auto-bind disponible puis vérifier chaque source. Xicoy propose Basic, Extended
-et Maximum avec auto-bind correspondant. Enjet possède son auto-bind DTA.
+et Maximum avec auto-bind correspondant. EnJet possède son auto-bind DTA.
 L’auto-bind JetCat Engine 1 couvre 11 capteurs. Linton/KAVAN, KingTech et Swiwin
 conservent l’affectation manuelle.
 Après redémarrage de l’ECU ou du simulateur, relancer si nécessaire la découverte
 de télémétrie ETHOS. Voir [Configuration](docs/CONFIGURATION.md).
+
+### Responsabilités des composants
+
+- ETHOS découvre et gère les capteurs de télémétrie FrSky standard.
+- Le package indépendant GIB2A SENSOR PACK déclare les capteurs personnalisés
+  nécessaires aux configurations concernées. Il n’est pas inclus dans les ZIP
+  TURBINE et n’est pas requis pour les configurations utilisant uniquement des
+  capteurs ETHOS standard ou des capteurs déjà présents sur la radio.
+- GIB2A TURBINE lit les sources existantes et assure l’Auto Bind lorsqu’il est
+  disponible ; il ne déclare plus lui-même de capteurs personnalisés.
 
 ## Alarmes et sécurité
 
@@ -85,12 +96,14 @@ procédures fabricants restent prioritaires. Voir [Avertissement](docs/DISCLAIME
 
 - [Dépôt du projet](https://github.com/GIB2A/GIB2A-FrSky-ETHOS-Turbine-Telemetry)
 - [Versions publiées](https://github.com/GIB2A/GIB2A-FrSky-ETHOS-Turbine-Telemetry/releases)
+- [Version V26.3.7](https://github.com/GIB2A/GIB2A-FrSky-ETHOS-Turbine-Telemetry/releases/tag/v26.3.7)
 - [Version V26.3.6](https://github.com/GIB2A/GIB2A-FrSky-ETHOS-Turbine-Telemetry/releases/tag/v26.3.6)
 - [Version V26.3.5](https://github.com/GIB2A/GIB2A-FrSky-ETHOS-Turbine-Telemetry/releases/tag/v26.3.5)
 - [Compatibilité](docs/COMPATIBILITY.md)
 - [Configuration](docs/CONFIGURATION.md)
 - [Installation](docs/INSTALLATION.md)
 - [Dépannage](docs/TROUBLESHOOTING.md)
+- [Notes V26.3.7](docs/release-notes/V26.3.7.md)
 - [Notes V26.3.6](docs/release-notes/V26.3.6.md)
 - [Notes V26.3.5](docs/release-notes/V26.3.5.md)
 - [Xicoy ProHub - Référence des Sensor IDs FrSky](docs/references/GIB2A_Xicoy_ProHub_FrSky_Sensor_ID_Reference.pdf)

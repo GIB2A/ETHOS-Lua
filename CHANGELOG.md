@@ -1,5 +1,24 @@
 # Changelog
 
+## [26.3.7] - 2026-10-13
+
+### Changed
+- Updated EnJet DTA mapping while keeping shared standard AppIDs on exact-name resolution.
+- Added a 2,500 ml default EnJet fuel-tank capacity and displayed EnJet remaining fuel as a percentage.
+- Corrected the ECU manufacturer menu mapping while preserving the internal ECU identifiers.
+- Increased RPM/EGT horizontal spacing for improved dashboard readability.
+- Moved custom-sensor registration out of the TURBINE widget and into the independent GIB2A SENSOR PACK.
+
+### Fixed
+- Preserved existing manual and restored EnJet source assignments during Auto Bind.
+- Prevented Auto Bind from reusing a source already assigned to another EnJet field.
+
+### Unchanged
+- Xicoy Basic, Extended and Maximum Auto Bind mappings.
+- JetCat Engine 1 Auto Bind, status decoding and FlameOut/Restart alarms.
+- Manual configuration for KingTech, Swiwin and Linton/KAVAN.
+- Persistence schema and storage key order.
+
 ## [26.3.6] - 2026-09-09
 
 ### Changed

@@ -5,11 +5,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src/GIB2A/main.lua"
 LOGO = ROOT / "src/GIB2A/gib2a_logo_ethos_180.png"
-EXPECTED_VERSION = "26.3.6"
-EXPECTED_HASH = "9100C62CA45F5DF2ED5A608E6F23F245DA0958A69D5AD458164DBDB96963AB70"
+EXPECTED_VERSION = "26.3.7"
+EXPECTED_HASH = "B21B1FAB53CD939B6B59C9ABB07F46C4C40EDA4403F55D705174CA1CB4176AD0"
 EXPECTED_LOGO_HASH = "14EDE1DE9DDE6F644000F1481DCA817C6E782E183D1AB7D9314FCA6D99F4FA7B"
-EXPECTED_SIZE = 95632
-EXPECTED_LINES = 2865
+EXPECTED_SIZE = 96908
+EXPECTED_LINES = 2901
 errors = []
 
 def check(ok, message):
@@ -30,10 +30,20 @@ except UnicodeDecodeError:
     text = ""
     check(False, "UTF-8")
 check(b"\r" not in raw, "LF line endings")
-check('local WIDGET_VERSION = "26.3.6"' in text, "internal version")
+check('local WIDGET_VERSION = "26.3.7"' in text, "internal version")
 check('local GIB2A_LOGO_PATH = "gib2a_logo_ethos_180.png"' in text, "logo path")
 check(re.search(r'key\s*=\s*"GIB2A"', text) is not None, "widget key")
 check('name       = "GIB2A TURBINE Widget V" .. WIDGET_VERSION' in text, "registered widget title")
+check("system.registerSensor" not in text, "no system.registerSensor")
+check("registerGib2aSensors" not in text, "no registerGib2aSensors")
+check("XICOY_SENSOR_DEFINITIONS" not in text, "no embedded Xicoy sensor definitions")
+check("onXicoySensorDiscover" not in text, "no Xicoy registration callback")
+check(all(name in text for name in (
+    "autoBindXicoyProHub", "autoBindJetCatEngine1", "autoBindEnjetDTA"
+)), "three supported Auto Bind paths")
+check(all(name in text for name in (
+    '"Xicoy"', '"JetCat"', '"EnJet"', '"KingTech"', '"Swiwin"', '"Linton"'
+)), "six ECU manufacturers")
 params_match = re.search(r"local PERSISTENCE_PARAMS = \{(.*?)\n\}", text, re.S)
 params = re.findall(r'key\s*=\s*"([^"]+)"', params_match.group(1)) if params_match else []
 direct_reads = re.findall(r'storage\.read\(\s*"([^"]+)"', text)
@@ -112,7 +122,7 @@ required_docs = [
     "README.md", "README_FR.md", "CHANGELOG.md",
     "docs/COMPATIBILITY.md", "docs/CONFIGURATION.md",
     "docs/INSTALLATION.md", "docs/DISCLAIMER.md",
-    "docs/TROUBLESHOOTING.md", "docs/release-notes/V26.3.6.md",
+    "docs/TROUBLESHOOTING.md", "docs/release-notes/V26.3.7.md",
     "docs/references/GIB2A_JetCat_FrSky_Sensor_ID_Reference.pdf",
     "docs/references/GIB2A_Xicoy_ProHub_FrSky_Sensor_ID_Reference.pdf",
 ]
@@ -134,10 +144,10 @@ for path, value in tracked_text:
         if clean and not (path.parent / clean).resolve().exists(): bad_links.append(f"{path.relative_to(ROOT)} -> {link}")
 check(not bad_links, "relative Markdown links" + (": " + ", ".join(bad_links) if bad_links else ""))
 
-release = ROOT / "releases" / "V26.3.6"
+release = ROOT / "releases" / "V26.3.7"
 release_archives = [
-    release / "GIB2A-Xicoy-ProHub-Widget-V26.3.6-SD.zip",
-    release / "GIB2A-Xicoy-ProHub-Widget-V26.3.6-ETHOS-Suite.zip",
+    release / "GIB2A-Xicoy-ProHub-Widget-V26.3.7-SD.zip",
+    release / "GIB2A-Xicoy-ProHub-Widget-V26.3.7-ETHOS-Suite.zip",
 ]
 for archive in release_archives:
     if not archive.is_file():
@@ -189,7 +199,7 @@ checksum_file = release / "SHA256SUMS.txt"
 for line in checksum_file.read_text(encoding="ascii").splitlines():
     digest, name = line.split("  ", 1)
     check(hashlib.sha256((release / name).read_bytes()).hexdigest().upper() == digest, f"checksum {name}")
-versioned = (ROOT / "checksums/GIB2A-V26.3.6.sha256").read_text(encoding="ascii")
+versioned = (ROOT / "checksums/GIB2A-V26.3.7.sha256").read_text(encoding="ascii")
 check(EXPECTED_HASH in versioned, "versioned source checksum")
 for line in checksum_file.read_text(encoding="ascii").splitlines():
     check(line in versioned, "versioned ZIP checksum")
